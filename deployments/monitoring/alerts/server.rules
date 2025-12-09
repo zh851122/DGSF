@@ -1,0 +1,90 @@
+groups:
+- name: dgsf-server-alerts
+  rules:
+  - alert: DGSFServerHighMemoryUsage
+    expr: process_resident_memory_bytes{job="dgsf-server"} > 500 * 1024 * 1024
+    for: 5m
+    labels:
+      severity: warning
+      service: dgsf-server
+    annotations:
+      summary: "DGSF Server high memory usage"
+      description: "DGSF Server memory usage is above 500MB for more than 5 minutes"
+      value: "{{ $value }}"
+  
+  - alert: DGSFServerHighCPUUsage
+    expr: rate(process_cpu_seconds_total{job="dgsf-server"}[5m]) > 0.8
+    for: 3m
+    labels:
+      severity: warning
+      service: dgsf-server
+    annotations:
+      summary: "DGSF Server high CPU usage"
+      description: "DGSF Server CPU usage is above 80% for more than 3 minutes"
+      value: "{{ $value }}"
+  
+  - alert: DGSFServerConnectionErrorRate
+    expr: rate(network_connection_errors_total{job="dgsf-server"}[5m]) > 0.1
+    for: 2m
+    labels:
+      severity: critical
+      service: dgsf-server
+    annotations:
+      summary: "DGSF Server high connection error rate"
+      description: "DGSF Server connection error rate is above 10% for more than 2 minutes"
+      value: "{{ $value }}"
+  
+  - alert: DGSFServerResponseTimeHigh
+    expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket{job="dgsf-server"}[5m])) > 1
+    for: 5m
+    labels:
+      severity: warning
+      service: dgsf-server
+    annotations:
+      summary: "DGSF Server high response time"
+      description: "DGSF Server 95th percentile response time is above 1 second for more than 5 minutes"
+      value: "{{ $value }}"
+  
+  - alert: DGSFServerDown
+    expr: up{job="dgsf-server"} == 0
+    for: 1m
+    labels:
+      severity: critical
+      service: dgsf-server
+    annotations:
+      summary: "DGSF Server is down"
+      description: "DGSF Server has been down for more than 1 minute"
+      value: "{{ $value }}"
+
+  - alert: DGSFServerCircuitBreakerOpen
+    expr: circuit_breaker_state{job="dgsf-server"} == 2
+    for: 2m
+    labels:
+      severity: warning
+      service: dgsf-server
+    annotations:
+      summary: "DGSF Server circuit breaker is open"
+      description: "DGSF Server circuit breaker has been open for more than 2 minutes"
+      value: "{{ $value }}"
+
+  - alert: DGSFServerHighGoroutineCount
+    expr: go_goroutines{job="dgsf-server"} > 10000
+    for: 3m
+    labels:
+      severity: warning
+      service: dgsf-server
+    annotations:
+      summary: "DGSF Server high goroutine count"
+      description: "DGSF Server has more than 10,000 goroutines for more than 3 minutes"
+      value: "{{ $value }}"
+
+  - alert: DGSFServerHighRequestRate
+    expr: rate(http_requests_total{job="dgsf-server"}[5m]) > 1000
+    for: 5m
+    labels:
+      severity: info
+      service: dgsf-server
+    annotations:
+      summary: "DGSF Server high request rate"
+      description: "DGSF Server is processing more than 1000 requests per second for more than 5 minutes"
+      value: "{{ $value }}"

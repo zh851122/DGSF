@@ -1,0 +1,126 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dgsf-server
+  namespace: dgsf-dev
+  labels:
+    app: dgsf-server
+    version: v1.0.0
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: dgsf-server
+  template:
+    metadata:
+      labels:
+        app: dgsf-server
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+      - name: dgsf-server
+        image: yourname/dgsf-server:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+        - containerPort: 9090
+          name: metrics
+        env:
+        - name: ENVIRONMENT
+          value: "development"
+        - name: REGION
+          value: "us-west"
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        volumeMounts:
+        - name: config
+          mountPath: /app/configs
+      volumes:
+      - name: config
+        configMap:
+          name: server-config
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - dgsf-server
+              topologyKey: kubernetes.io/hostname
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dgsf-server-service
+  namespace: dgsf-dev
+spec:
+  selector:
+    app: dgsf-server
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+  type: ClusterIP
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: server-config
+  namespace: dgsf-dev
+data:
+  server.yaml: |
+    server:
+      name: "dgsf-server"
+      host: "0.0.0.0"
+      port: 8080
+      region: "us-west"
+      environment: "development"
+      max_conn: 10000
+      read_timeout: 30s
+      write_timeout: 30s
+      idle_timeout: 300s
+    
+    redis:
+      addr: "redis-service:6379"
+      password: ""
+      db: 0
+      pool_size: 100
+    
+    database:
+      dsn: "user:pass@tcp(mysql-service:3306)/dgsf"
+      max_open_conns: 100
+      max_idle_conns: 20
+      conn_max_lifetime: 3600s
+    
+    discovery:
+      type: "consul"
+      endpoints: ["consul-service:8500"]
+      timeout: 5s
